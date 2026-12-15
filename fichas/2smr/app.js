@@ -60,7 +60,7 @@ const SESSIONS_META = [
 ];
 
 /* ═══════════════ Estado ═══════════════ */
-const S = { me: null, sub: {}, att: {}, ui: {}, xpServer: null };
+const S = { me: null, sub: {}, att: {}, ui: {}, xpServer: null, srv: false }; // srv: con cuenta del portal, el servidor corrige y guarda las entregas
 /* ═══════════════ Guardado automático cifrado ═══════════════
    El trabajo se guarda en el navegador (autosave) y se puede llevar a otro dispositivo en un archivo .ohw.
    Formato binario: "OHW1" + indicador de compresión + IV + AES-GCM(gzip(datos)). No es texto legible ni editable.
@@ -189,7 +189,7 @@ const api = {
       const r = await prpc("mi_perfil");
       if (!r.data) throw Object.assign(new Error("gate"), { gate: r.status === 401 || r.status === 0 ? "signin" : "noclass" });
       const g = GRUPOS[r.data.clase]; if (!g) throw Object.assign(new Error("gate"), { gate: "noclass" });
-      S.me = cleanMe({ name: r.data.nombre, grupo: g }); await hydrate();
+      S.me = cleanMe({ name: r.data.nombre, grupo: g }); S.srv = true; await hydrate(); await syncSrv();
     }
   },
   async signIn(email, pw) {
@@ -241,6 +241,11 @@ const api = {
       if (!cur.attempts.length) cur.attempts.push({ payload, score: null, xp: 0 }); // sin permiso de lectura: lo damos por entregado
       persist(); return cur.attempts.at(-1);
     }
+    if (S.srv) {
+      const r = await prpc("fa_entregar", { p_codigo: code, p_payload: payload });
+      if (!r.ok) throw new Error(srvErr(r));
+      await syncSrv(); return subOf(code).attempts.at(-1);
+    }
     const g = await grade(code, payload, s.attempts.length + 1, s.attempts.reduce((t, x) => t + (x.xp || 0), 0), s.checked);
     const rec = { payload, score: g.score, xp: g.xp, at: new Date().toISOString(), afterReveal: s.checked };
     s.attempts.push(rec); persist(); return rec;
@@ -253,6 +258,12 @@ const api = {
       const { data, error } = await sb.rpc("check_answers", { code });
       if (error) throw new Error(error.message);
       const rev = {}; for (const r of data) rev[r.item] = r.correct;
+      s.checked = true; s.reveal = rev; persist(); return rev;
+    }
+    if (S.srv) {
+      const r = await prpc("fa_corregir", { p_codigo: code });
+      if (!r.ok || !Array.isArray(r.data)) throw new Error(srvErr(r));
+      const rev = {}; for (const x of r.data) rev[x.item] = x.correct === true;
       s.checked = true; s.reveal = rev; persist(); return rev;
     }
     const keys = window.OH_KEYS[code] || {}, last = s.attempts.at(-1).payload.items || {}, rev = {};
@@ -312,6 +323,35 @@ const api = {
   }
 };
 
+/* Entregas en el servidor (cuenta del portal): el servidor corrige, da la nota y el XP; aquí solo se muestran. */
+function srvErr(r) {
+  const m = String(r.data?.message || "");
+  if (r.status === 401 || r.status === 403 && !m) return "Your session has expired. Sign in again on the school portal.";
+  if (m === "locked") return "This shift is locked by your teacher.";
+  if (m === "tries") return "You have already used your 2 tries for this activity.";
+  if (m === "bad payload") return "Your answer is too long to save.";
+  if (m === "not authorised") return "Your account can’t save work here.";
+  return r.status === 0 ? "No connection. Your answer is still on this screen: try again." : "We couldn’t save it. Try again in a moment.";
+}
+async function syncSrv() {
+  const r = await prpc("fa_estado");
+  if (!r.ok || !r.data || !Array.isArray(r.data.entregas)) { Tel.add("fail", "sync: fa_estado " + r.status); return; } // sin respuesta: se queda lo que había
+  const rev = r.data.revisadas || {}, keep = {};
+  for (const c in S.sub) { const { attempts, ...rest } = S.sub[c]; keep[c] = rest; }
+  S.sub = {};
+  for (const e of r.data.entregas) {
+    if (!CODE_RE.test(e.codigo)) continue;
+    subOf(e.codigo).attempts.push({ payload: obj(e.payload, 60000), score: typeof e.score === "number" ? e.score : null, xp: +e.xp || 0, at: str(e.at, 40), afterReveal: !!rev[e.codigo] && e.at > rev[e.codigo] });
+  }
+  for (const c in keep) Object.assign(subOf(c), keep[c], { attempts: S.sub[c]?.attempts || [] });
+  for (const c in S.sub) S.sub[c].checked = !!rev[c];
+  for (const c in S.sub) if (S.sub[c].checked && !S.sub[c].reveal) { // otro dispositivo: se vuelve a pedir qué estaba bien
+    const q = await prpc("fa_corregir", { p_codigo: c });
+    if (q.ok && Array.isArray(q.data)) { S.sub[c].reveal = {}; for (const x of q.data) S.sub[c].reveal[x.item] = x.correct === true; }
+  }
+  persist();
+}
+
 /* Telemetría de las llamadas: acción, actividad/sesión, resultado y tiempo. Nunca los argumentos (pueden ser códigos o respuestas). */
 for (const k of ["submit", "check", "checkIn", "checkOut", "pause", "upload", "signIn", "sync"]) {
   const f = api[k];
@@ -334,7 +374,7 @@ async function grade(code, payload, attemptNo, prev, afterReveal) {
   return { score, xp };
 }
 async function regradeAll() {
-  if (LIVE) return; // con Supabase manda el servidor
+  if (LIVE || S.srv) return; // con Supabase manda el servidor
   for (const c in S.sub) { const a = S.sub[c]; let prev = 0;
     if (!ACT[c]) { for (const t of a.attempts) { t.score = null; t.xp = 0; } continue; }
     for (let i = 0; i < a.attempts.length; i++) { const t = a.attempts[i], g = await grade(c, t.payload, i + 1, prev, t.afterReveal); t.score = g.score; t.xp = g.xp; prev += g.xp; } }
@@ -610,7 +650,7 @@ function resultBox(code, onCheck, onRetry) {
   return `<div class="note ${last.score == null ? "" : last.score >= 5 ? "ok" : "warn"}">
     <div class="row" style="justify-content:space-between"><span>${last.score == null ? "Submitted ✓" : `<span class="score">${last.score}/10</span>`} · ${xpTxt}${!att(ACT[code].s).in && ACT[code].mode !== "self" && !ACT[code].b2 ? " · practice only (no entry code)" : ""}</span>
     <span class="row">${s.checked ? "" : `<button class="btn sm" data-check>Check answers</button>`}${s.checked && s.attempts.length < 2 ? `<button class="btn sm" data-retry>Try again · 0 XP</button>` : ""}</span></div>
-    ${s.checked && !LIVE ? `<p class="small" style="margin:6px 0 0">Test mode: you can see right and wrong answers, but not the solutions.</p>` : ""}</div>`;
+    ${s.checked && !LIVE && !S.srv ? `<p class="small" style="margin:6px 0 0">Test mode: you can see right and wrong answers, but not the solutions.</p>` : ""}</div>`;
 }
 function wireResult(box, code, rerender) {
   const c = $("[data-check]", box), r = $("[data-retry]", box);
@@ -1250,13 +1290,13 @@ async function importFile(f) {
   for (const c in inc.sub) { const a = S.sub[c], b = inc.sub[c]; if (!a || b.attempts.length > a.attempts.length || (b.attempts.length === a.attempts.length && newer)) S.sub[c] = b; } // gana lo más avanzado
   for (const n in inc.att) { const a = att(+n), b = inc.att[n]; a.in ||= b.in; a.out ||= b.out; a.excused ||= b.excused; a.inAt ||= b.inAt; a.pauses = { ...b.pauses, ...a.pauses }; }
   S.ui = newer ? { ...S.ui, ...inc.ui } : { ...inc.ui, ...S.ui };
-  await regradeAll(); await flush(); $("#wk")?.close(); toast("Work restored ✓"); route();
+  await regradeAll(); if (S.srv) await syncSrv(); await flush(); $("#wk")?.close(); toast("Work restored ✓"); route();
 }
 function openWork() {
   let d = $("#wk"); if (!d) { d = document.createElement("dialog"); d.id = "wk"; document.body.append(d); d.addEventListener("click", e => { if (e.target === d) d.close(); }); }
   d.innerHTML = `<h3 style="margin:0 0 6px">💾 My work</h3>
     <p class="small" style="margin:0 0 4px"><b>Autosave is on.</b> <span id="svd">${lastSaved ? "Last autosave: " + hhmm(lastSaved) : ""}</span></p>
-    <p class="small muted" style="margin:0 0 12px">${LIVE ? "Your answers are also saved online." : "Your work is saved (encrypted) in this browser. To keep working on another device or at home, save a work file and open it there."}</p>
+    <p class="small muted" style="margin:0 0 12px">${LIVE || S.srv ? "Your submitted answers are saved online: your teacher can see your progress. Drafts autosave in this browser." : "Your work is saved (encrypted) in this browser. To keep working on another device or at home, save a work file and open it there."}</p>
     <div style="display:grid;gap:8px">
       <button class="btn primary" data-act="pdf" style="justify-content:center">📄 Download PDF report</button>
       ${LIVE ? "" : `<button class="btn" data-act="savefile" style="justify-content:center">💾 Save work file (.ohw)</button><button class="btn" data-act="openfile" style="justify-content:center">📂 Open a work file</button>`}
@@ -1379,7 +1419,7 @@ async function downloadPdf() { await flush(); download(pdfFrom(reportItems(), `$
 /* ═══════════════ Navegación ═══════════════ */
 function route() {
   Tel.add("nav", location.hash || "#map");
-  $("#demo").innerHTML = LIVE ? "" : `<div class="demo">Your work autosaves (encrypted) on this device. Use 💾 to save a work file or a PDF report for your teacher.</div>`;
+  $("#demo").innerHTML = LIVE ? "" : S.srv ? `<div class="demo">Your submitted answers are saved online and your teacher can see your progress. Drafts autosave on this device.</div>` : `<div class="demo">Your work autosaves (encrypted) on this device. Use 💾 to save a work file or a PDF report for your teacher.</div>`;
   if (!S.me) return renderLogin();
   const m = location.hash.match(/^#shift-(\d)$/);
   if (location.hash === "#writing-lab") renderWritingLab();
