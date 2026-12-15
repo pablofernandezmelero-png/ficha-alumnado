@@ -1,3 +1,4 @@
+if ("https://pablofernandezmelero-png.github.io" !== location.origin || window.top !== window.self) { document.documentElement.textContent = "Esta no es la web oficial."; throw new Error("origen"); }
 /* ═══════════════ Utilidades ═══════════════ */
 const CFG = window.OH_CONFIG || {};
 const LIVE = !!(CFG.supabaseUrl && CFG.supabaseAnonKey);
@@ -143,6 +144,25 @@ const IDB = {
 
 /* ═══════════════ Capa de datos: Supabase o modo prueba ═══════════════ */
 let sb = null;
+/* Acceso por clase: quién es el alumno y su grupo lo decide la cuenta del portal (código de clase), no lo que escriba. */
+const PORTAL = { url: "https://kqwatdxzgfrssgcwexvv.supabase.co", key: "sb_publishable_pD45Pp03c048X22Dqfmthg_6-OdU5oO", pend: null };
+const GRUPOS = { "2SMRB-INGLES": "2SMR-B", "2SMRC-INGLES": "2SMR-C" };
+const jget = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+function ptok() {
+  const t = jget("fa_session"); if (!t || !t.refresh_token) return Promise.resolve(null);
+  if (t.expires_at && t.expires_at * 1e3 - Date.now() > 6e4) return Promise.resolve(t.access_token);
+  return PORTAL.pend || (PORTAL.pend = fetch(PORTAL.url + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PORTAL.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: t.refresh_token }) })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(d => { try { localStorage.setItem("fa_session", JSON.stringify({ access_token: d.access_token, refresh_token: d.refresh_token, expires_at: d.expires_at })); } catch {} PORTAL.pend = null; return d.access_token; })
+    .catch(() => { PORTAL.pend = null; return null; }));
+}
+async function prpc(fn, args) {
+  const t = await ptok(); if (!t) return { ok: false, status: 401, data: null };
+  try {
+    const r = await fetch(PORTAL.url + "/rest/v1/rpc/" + fn, { method: "POST", headers: { apikey: PORTAL.key, Authorization: "Bearer " + t, "Content-Type": "application/json" }, body: JSON.stringify(args || {}) });
+    return { ok: r.ok, status: r.status, data: await r.json().catch(() => null) };
+  } catch { return { ok: false, status: 0, data: null }; }
+}
 function loadScript(src) { return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = () => rej(new Error("No se pudo cargar " + src)); document.head.append(s); }); }
 
 /* Freno a los intentos de adivinar códigos: desde el 3.º error, espera creciente (30 s, 1 min, 2 min… hasta 10 min).
@@ -165,9 +185,11 @@ const api = {
       const { data } = await sb.auth.getSession();
       if (data.session) { try { await this.loadMe(); } catch (e) { toast(e.message, 5000); } }
     } else {
-      await loadScript("keys.js").catch(() => { window.OH_KEYS = {}; }); // solo en modo prueba
-      const m = store.get("me", null);
-      if (m) { S.me = cleanMe(m); await hydrate(); }
+      window.OH_KEYS = {}; // las respuestas no se publican: aquí no hay nota automática
+      const r = await prpc("mi_perfil");
+      if (!r.data) throw Object.assign(new Error("gate"), { gate: r.status === 401 || r.status === 0 ? "signin" : "noclass" });
+      const g = GRUPOS[r.data.clase]; if (!g) throw Object.assign(new Error("gate"), { gate: "noclass" });
+      S.me = cleanMe({ name: r.data.nombre, grupo: g }); await hydrate();
     }
   },
   async signIn(email, pw) {
@@ -422,6 +444,7 @@ function topbar() {
 }
 
 function renderLogin() {
+  if (!LIVE) return renderGate("signin");
   app.innerHTML = `<section class="glass hero">
     <div class="small muted" style="font-family:var(--mono)">NOVABYTE SOLUTIONS · HELPDESK</div>
     <h1>Operation Helpdesk</h1>
@@ -454,6 +477,7 @@ function renderMap() {
     <div class="small muted" style="font-family:var(--mono)">MISSION MAP · UNITS 5–7</div>
     <h2>Hi ${esc(S.me.name.split(" ")[0])}, ready for your shift?</h2>
     <p class="muted">Each shift is one class. Activities marked <span class="chip mode m-self">Self-paced</span> and the <span class="chip mode m-b2">B2 challenge</span> also score at home.</p>
+    <p class="small"><a class="btn sm" href="../2smr-actividad-interactiva/">🎮 Interactive activity (quizzes)</a></p>
     </section>
     <section class="tiles">${SESSIONS_META.map(([n, t, u]) => { const ok = !!window.OH_SESSIONS[n];
       return `<button class="tile glass ${ok ? "" : "locked"}" ${ok ? `data-go="${n}"` : "disabled"}><span class="n">SHIFT ${n}</span><b>${t}</b><span class="small muted">${u}</span><span class="small">${!ok ? "🔒 Coming soon" : window.OH_SESSIONS[n].flippedOnly ? "🏠 Before class: get ready" : "▶ Open"}</span></button>`; }).join("")}</section>
@@ -657,8 +681,6 @@ function audioHTML(st, locked) {
       ${locked ? `<details><summary class="small" style="cursor:pointer">📄 Transcript</summary><div class="small" style="display:grid;gap:4px;margin-top:6px">${a.script.map(l => `<div><b>${esc(l.who === "N" ? "" : (a.voices?.[l.who] || l.who).split(" · ")[0] + ":")}</b> ${esc(l.t)}</div>`).join("")}</div></details>` : ""}</div>`;
 }
 function wireAudio(el, st) {
-  // Si el profesor sube media/<código>.mp3 (grabado por el alumnado), se usa esa grabación en vez de la voz del navegador.
-  if (!st.audio.src) fetch(`media/${st.code}.mp3`, { method: "HEAD" }).then(r => { if (r.ok && el.isConnected) { st.audio.src = `media/${st.code}.mp3`; el.dataset.m = ""; const i = +el.closest("[id^=b]")?.id.slice(1); if (!isNaN(i)) mountStep(+location.hash.match(/\d+/)?.[0], i); } }).catch(() => {});
   $$("[data-rate]", el).forEach(b => b.onclick = () => { $("audio", el).playbackRate = +b.dataset.rate; toast("Speed " + b.dataset.rate + "×"); });
   const pos = $("[data-talkpos]", el);
   $$("[data-talk]", el).forEach(b => b.onclick = () => Talk.play(st.audio.script, +b.dataset.talk, j => { if (pos) pos.textContent = j < 0 ? "" : `${j + 1}/${st.audio.script.length}`; }));
@@ -1357,7 +1379,7 @@ async function downloadPdf() { await flush(); download(pdfFrom(reportItems(), `$
 /* ═══════════════ Navegación ═══════════════ */
 function route() {
   Tel.add("nav", location.hash || "#map");
-  $("#demo").innerHTML = LIVE ? "" : `<div class="demo">Home & test mode: your work autosaves (encrypted) on this device. Use 💾 to save a work file or a PDF report. <span class="muted">(Supabase: fill in <code>config.js</code>)</span></div>`;
+  $("#demo").innerHTML = LIVE ? "" : `<div class="demo">Your work autosaves (encrypted) on this device. Use 💾 to save a work file or a PDF report for your teacher.</div>`;
   if (!S.me) return renderLogin();
   const m = location.hash.match(/^#shift-(\d)$/);
   if (location.hash === "#writing-lab") renderWritingLab();
@@ -1378,7 +1400,7 @@ document.addEventListener("click", async e => {
   else if (t.dataset.act === "savefile") run(saveFile);
   else if (t.dataset.act === "openfile") pickFile();
   else if (t.dataset.act === "closework") $("#wk")?.close();
-  else if (t.dataset.act === "logout") { await api.signOut(); location.hash = ""; route(); }
+  else if (t.dataset.act === "logout") { await api.signOut(); try { localStorage.removeItem("fa_session"); localStorage.removeItem("fa_perfil"); } catch {} location.href = "../../"; }
   else if (t.dataset.toggle != null || t.dataset.jump != null || t.dataset.next != null) {
     e.preventDefault();
     const i = t.dataset.next != null ? +t.dataset.next + 1 : +(t.dataset.toggle ?? t.dataset.jump);
@@ -1393,6 +1415,39 @@ window.addEventListener("hashchange", route);
    Lo que no se ha subido no existe para el alumno: el mapa lo muestra como «Coming soon». */
 window.OH_SESSIONS = window.OH_SESSIONS || {};
 function loadOpt(src) { return new Promise(r => { const sc = document.createElement("script"); sc.src = src + "?v=" + Math.floor(Date.now() / 36e5); sc.onload = sc.onerror = () => r(); document.head.appendChild(sc); }); }
+const AUDIOS = { 1: ["2SMR-U5-S1-L1"], 7: ["2SMR-U7-S7-L2"] }; // listenings grabados, por sesión
+async function loadSessions() {
+  const b64 = x => Uint8Array.from(atob(x), c => c.charCodeAt(0));
+  const dec = async (n, tipo, file) => {
+    const k = await prpc("medios_clave", { p_sesion: n, p_tipo: tipo }); if (!k.ok || typeof k.data !== "string") return null; // sin clave: no es de la clase o está bloqueada
+    const key = await crypto.subtle.importKey("raw", b64(k.data), "AES-GCM", false, ["decrypt"]);
+    const buf = new Uint8Array(await fetch(file).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(file + " " + r.status))));
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: buf.slice(0, 12) }, key, buf.slice(12));
+  };
+  window.OH_FLIPPED = {}; window.OH_SESSIONS = {};
+  await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(async n => {
+    try {
+      const c = await dec(n, "contenido", `content/s${n}.bin`); if (!c) return;
+      let txt = new TextDecoder().decode(c);
+      const v = await dec(n, "medios", `media/s${n}-briefing.bin`);
+      if (v) txt = txt.split(`media/s${n}-briefing.mp4`).join(URL.createObjectURL(new Blob([v], { type: "video/mp4" })));
+      const B = JSON.parse(txt);
+      for (const code of AUDIOS[n] || []) {
+        const a = await dec(n, "medios", `media/${code}.bin`); if (!a) continue;
+        const u = URL.createObjectURL(new Blob([a], { type: "audio/mpeg" }));
+        for (const st of B.s?.steps || []) if (st.code === code && st.audio) st.audio.src = u;
+      }
+      if (B.s) window.OH_SESSIONS[n] = B.s;
+      if (B.f) window.OH_FLIPPED[n] = B.f;
+      if (B.d) window.OH_DEEPDIVE = B.d;
+    } catch (e) { Tel.add("error", `session ${n}: ${e.message}`); }
+  }));
+}
+function renderGate(kind) {
+  app.innerHTML = `<section class="glass hero"><div class="small muted" style="font-family:var(--mono)">NOVABYTE SOLUTIONS · HELPDESK</div><h1>Operation Helpdesk</h1>
+    <p class="muted" style="max-width:56ch">${kind === "signin" ? "Sign in on the school portal first, then open this worksheet from there." : "This worksheet is for 2º SMR students. Your account is not in one of those classes. Ask your teacher."}</p>
+    <a class="btn primary" href="../../">Go to the portal</a></section>`;
+}
 function mergeFlipped() {
   for (const n in window.OH_FLIPPED || {}) {
     const f = window.OH_FLIPPED[n], ss = window.OH_SESSIONS[n];
@@ -1400,5 +1455,6 @@ function mergeFlipped() {
     else window.OH_SESSIONS[n] = { n: +n, title: f.title, unit: f.unit, badge: f.badge, flippedOnly: true, goals: ["Get ready at home for the next class."], steps: [f.step] };
   }
 }
-Promise.all([1, 2, 3, 4, 5, 6, 7, 8].flatMap(n => [loadOpt(`content/s${n}.js`), loadOpt(`content/f${n}.js`)]).concat(loadOpt("content/deepdive.js")))
-  .then(() => { mergeFlipped(); buildACT(); return api.init(); }).then(route).catch(err => { Tel.add("error", "startup: " + err.message); app.innerHTML = `<div class="glass pad"><div class="note bad">${esc(err.message)}</div><button class="btn" data-act="problem">🆘 Report a problem</button></div>`; });
+loadSessions()
+  .then(() => { mergeFlipped(); buildACT(); return api.init(); }).then(route).catch(err => {
+  if (err.gate) return renderGate(err.gate); Tel.add("error", "startup: " + err.message); app.innerHTML = `<div class="glass pad"><div class="note bad">${esc(err.message)}</div><button class="btn" data-act="problem">🆘 Report a problem</button></div>`; });
