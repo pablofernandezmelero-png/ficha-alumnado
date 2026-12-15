@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Operation Helpdesk · Quiz · 2º SMR</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://kqwatdxzgfrssgcwexvv.supabase.co; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<style>
+[hidden]{display:none!important}
+:root{--ink:#0d1b33;--soft:#3c4c6b;--accent:#5b3df5;--ok:#0b7a52;--bad:#c2334d;--glass:rgba(255,255,255,.55);--edge:rgba(255,255,255,.85);--line:rgba(20,33,61,.16);color-scheme:light;
+--font:ui-rounded,"Avenir Next","Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+*{box-sizing:border-box}html,body{margin:0}
+body{font:16px/1.5 var(--font);color:var(--ink);min-height:100vh;background:#dfe9ff;
+background-image:radial-gradient(60vw 50vw at 8% 4%,#7fb2ff 0%,transparent 60%),radial-gradient(45vw 40vw at 92% 12%,#6ff0de 0%,transparent 60%),radial-gradient(55vw 45vw at 70% 70%,#b9a4ff 0%,transparent 62%),radial-gradient(50vw 40vw at 10% 85%,#8ff1c4 0%,transparent 60%),linear-gradient(160deg,#e6efff,#f2f7ff 50%,#e4ecff);background-attachment:fixed}
+#app{max-width:860px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-left,0px)) 64px;display:grid;gap:16px}
+.glass{background:var(--glass);-webkit-backdrop-filter:blur(24px) saturate(180%);backdrop-filter:blur(24px) saturate(180%);border:1px solid var(--edge);border-radius:26px;box-shadow:inset 0 1px 0 rgba(255,255,255,.9),0 18px 44px -20px rgba(20,50,120,.35);padding:20px}
+h1,h2,h3{margin:0;line-height:1.2;letter-spacing:-.01em}
+h1{font-size:clamp(1.5rem,5vw,2.1rem);font-weight:800}
+h2{font-size:1.3rem;font-weight:800}
+.sub{margin:6px 0 0;color:var(--soft)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+a,button{font:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 20px;border-radius:16px;border:2px solid var(--accent);background:rgba(255,255,255,.7);color:var(--accent);font-weight:800;cursor:pointer;text-decoration:none;box-shadow:0 4px 0 rgba(91,61,245,.35);transition:transform .15s,box-shadow .15s,background-color .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 rgba(91,61,245,.35)}
+.btn.p{background:linear-gradient(180deg,#7a5cff,#5b3df5);color:#fff;border-color:#5b3df5;box-shadow:0 4px 0 #3a28b0}
+.btn.p:active{box-shadow:0 0 0 #3a28b0}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none}
+:focus-visible{outline:3px solid #c25e00;outline-offset:2px}
+.menu{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-top:16px}
+.card{display:grid;gap:6px;text-align:left;padding:16px;border-radius:20px;border:2px solid var(--line);background:rgba(255,255,255,.7);color:var(--ink);cursor:pointer;transition:transform .15s,border-color .15s;min-height:44px}
+.card:hover:not(:disabled){transform:translateY(-2px);border-color:var(--accent)}
+.card:disabled{opacity:.6;cursor:not-allowed}
+.card b{font-size:1.1rem}.card small{color:var(--soft)}
+.chip{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:800;background:rgba(91,61,245,.12);color:#3a28b0;width:fit-content}
+.chip.ok{background:rgba(11,122,82,.14);color:var(--ok)}.chip.lock{background:rgba(194,51,77,.12);color:var(--bad)}
+.bar{height:12px;border-radius:999px;background:rgba(20,33,61,.12);overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:inherit;background:linear-gradient(90deg,#ff6b35,#9b4dff,#3d6bff);transition:width .35s ease}
+.q{font-size:clamp(1.2rem,4vw,1.6rem);font-weight:800;margin:14px 0 16px}
+.opts{display:grid;gap:12px}
+@media(min-width:700px){.opts{grid-template-columns:1fr 1fr}}
+.opt{display:flex;align-items:center;gap:12px;text-align:left;padding:12px 14px;min-height:64px;border-radius:18px;border:2px solid var(--line);background:rgba(255,255,255,.75);color:var(--ink);font-weight:700;cursor:pointer;transition:transform .15s,border-color .15s,background-color .15s}
+.opt:hover{border-color:var(--accent)}
+.opt[aria-pressed="true"]{border-color:var(--accent);background:rgba(91,61,245,.14);transform:scale(1.01)}
+.opt i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;color:#fff;font-style:normal;font-weight:800}
+.opt:nth-child(1) i{background:#c2334d}.opt:nth-child(2) i{background:#0a5cff}.opt:nth-child(3) i{background:#b45309}.opt:nth-child(4) i{background:#0b7a52}
+.nav{display:flex;gap:12px;justify-content:space-between;flex-wrap:wrap;margin-top:20px}
+.score{font-size:clamp(2.4rem,12vw,4rem);font-weight:800;line-height:1;margin:8px 0}
+.res{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:8px}
+.res li{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.7);border:2px solid var(--line)}
+.res li.ok{border-color:rgba(11,122,82,.5)}.res li.bad{border-color:rgba(194,51,77,.5)}
+.res .m{flex:none;font-weight:800}.res .ok .m{color:var(--ok)}.res .bad .m{color:var(--bad)}
+.msg{padding:12px 16px;border-radius:16px;border:2px solid var(--line);background:rgba(255,255,255,.8);font-weight:600}
+.msg.bad{border-color:rgba(194,51,77,.6)}
+.pop{animation:pop .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes pop{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{body{background:#fff}.btn{display:none}}
+</style>
+<script>if("https://pablofernandezmelero-png.github.io"!==location.origin||window.top!==window.self)throw document.documentElement.textContent="Esta no es la web oficial.",new Error("origen");</script>
+</head><body>
+<main id="app">
+<header class="glass top"><div><h1>Operation Helpdesk · Quiz</h1><p class="sub">Units 5–7 · 2º SMR · English for IT support</p></div><a class="btn" id="portal" href="../../">Portal</a></header>
+<div id="msg" class="msg" role="status" hidden></div>
+<section id="v-menu" class="glass" hidden>
+<h2>Choose your shift</h2><p class="sub">Answer every question, then send the test. You can try again to improve your score.</p>
+<div class="menu" id="menu"></div></section>
+<section id="v-test" class="glass" hidden aria-live="polite">
+<div class="top"><h2 id="t-titulo"></h2><span class="chip" id="t-nivel"></span></div>
+<p class="sub" id="t-pos"></p><div class="bar" aria-hidden="true"><i id="t-bar"></i></div>
+<p class="q" id="t-q"></p><div class="opts" id="t-opts"></div>
+<div class="nav"><button class="btn" id="t-ant" type="button">Back</button><button class="btn" id="t-salir" type="button">Exit</button><button class="btn p" id="t-sig" type="button">Next</button></div></section>
+<section id="v-fin" class="glass pop" hidden>
+<h2 id="f-titulo"></h2><p class="score" id="f-score"></p><div class="bar" aria-hidden="true"><i id="f-bar"></i></div><p class="sub" id="f-txt"></p>
+<ol class="res" id="f-lista"></ol>
+<div class="nav"><button class="btn" id="f-menu" type="button">All shifts</button><button class="btn p" id="f-otra" type="button">Try again</button></div></section>
+</main>
+<script>
+(function(){"use strict";
+var CFG={url:"https://kqwatdxzgfrssgcwexvv.supabase.co",key:"sb_publishable_pD45Pp03c048X22Dqfmthg_6-OdU5oO"};
+var $=function(i){return document.getElementById(i)};
+function J(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+var pend=null;
+function tok(){var t=J("fa_session");if(!t||!t.refresh_token)return Promise.resolve(null);
+ if(t.expires_at&&t.expires_at*1e3-Date.now()>6e4)return Promise.resolve(t.access_token);
+ return pend||(pend=fetch(CFG.url+"/auth/v1/token?grant_type=refresh_token",{method:"POST",headers:{apikey:CFG.key,"Content-Type":"application/json"},body:JSON.stringify({refresh_token:t.refresh_token})})
+  .then(function(r){return r.ok?r.json():Promise.reject(r.status)})
+  .then(function(d){try{localStorage.setItem("fa_session",JSON.stringify({access_token:d.access_token,refresh_token:d.refresh_token,expires_at:d.expires_at}))}catch(e){}pend=null;return d.access_token})
+  .catch(function(){pend=null;return null}))}
+function rpc(n,a){return tok().then(function(t){if(!t)return{ok:false,status:401,data:{}};
+ return fetch(CFG.url+"/rest/v1/rpc/"+n,{method:"POST",headers:{apikey:CFG.key,Authorization:"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify(a||{})})
+  .then(function(r){return r.json().catch(function(){return{}}).then(function(d){return{ok:r.ok,status:r.status,data:d}})})}).catch(function(){return{ok:false,status:0,data:{}}})}
+function track(e,d){rpc("registrar_evento",{p_evento:e,p_detalle:d||{}})}
+function msg(t,bad){var m=$("msg");m.textContent=t||"";m.className="msg"+(bad?" bad":"");m.hidden=!t}
+function show(v){["menu","test","fin"].forEach(function(x){$("v-"+x).hidden=x!==v});msg("")}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function err(r){var m=String(r.data&&(r.data.message||r.data.error)||"");
+ if(r.status===401||r.status===0&&!J("fa_session"))return"Sign in on the portal first, then open this worksheet again.";
+ if(/locked/.test(m))return"Your teacher has locked this test for now.";
+ if(/too fast/.test(m))return"Wait about 20 seconds before sending another attempt.";
+ if(/not authorised/.test(m))return"This worksheet is only for 2º SMR students. Check that you joined your class on the portal.";
+ return"Something went wrong. Check your connection and try again."}
+var S={ses:0,tit:"",qs:[],resp:{},i:0};
+function menu(){return rpc("test_sesiones").then(function(r){
+ if(!r.ok){show("menu");$("v-menu").hidden=true;return msg(err(r),true)}
+ var box=$("menu");box.textContent="";
+ r.data.forEach(function(s){var b=el("button","card");b.type="button";b.disabled=!!s.bloqueada;
+  b.appendChild(el("b",null,"Shift "+s.sesion+" · "+s.titulo));b.appendChild(el("small",null,s.subtitulo+" · "+s.total+" questions"));
+  var c=s.bloqueada?el("span","chip lock","Locked"):s.intentos?el("span","chip ok","Best: "+s.mejor+"/"+s.total):el("span","chip","New");
+  b.appendChild(c);b.addEventListener("click",function(){abrir(s)});box.appendChild(b)});
+ show("menu")})}
+function abrir(s){rpc("test_preguntas",{p_sesion:s.sesion}).then(function(r){
+ if(!r.ok||!r.data.length)return msg(err(r),true);
+ S={ses:s.sesion,tit:"Shift "+s.sesion+" · "+s.titulo,qs:r.data,resp:{},i:0};track("abrir_test",{sesion:s.sesion});pinta();show("test")})}
+function pinta(){var q=S.qs[S.i],n=S.qs.length;
+ $("t-titulo").textContent=S.tit;$("t-nivel").textContent="Level "+(q.nivel||"");
+ $("t-pos").textContent="Question "+(S.i+1)+" of "+n;$("t-bar").style.width=Math.round(100*(S.i+1)/n)+"%";
+ $("t-q").textContent=q.pregunta;var box=$("t-opts");box.textContent="";
+ q.opciones.forEach(function(o,k){var b=el("button","opt");b.type="button";b.setAttribute("aria-pressed",String(S.resp[q.n]===k+1));
+  b.appendChild(el("i",null,"ABCD".charAt(k)));b.appendChild(el("span",null,o));
+  b.addEventListener("click",function(){S.resp[q.n]=k+1;pinta();$("t-opts").children[k].focus()});box.appendChild(b)});
+ $("t-ant").disabled=S.i===0;var ult=S.i===n-1;$("t-sig").textContent=ult?"Send test":"Next";$("t-sig").disabled=!S.resp[q.n]}
+$("t-ant").addEventListener("click",function(){S.i--;pinta()});
+$("t-sig").addEventListener("click",function(){
+ if(S.i<S.qs.length-1){S.i++;return pinta()}
+ var sin=S.qs.filter(function(q){return!S.resp[q.n]}).length;
+ if(sin){var j=S.qs.findIndex(function(q){return!S.resp[q.n]});S.i=j;pinta();return msg("You still have "+sin+" unanswered question"+(sin>1?"s":"")+".",true)}
+ $("t-sig").disabled=true;
+ rpc("test_enviar",{p_sesion:S.ses,p_respuestas:S.resp}).then(function(r){$("t-sig").disabled=false;
+  if(!r.ok)return msg(err(r),true);fin(r.data)})});
+$("t-salir").addEventListener("click",function(){menu()});
+document.addEventListener("keydown",function(e){if($("v-test").hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+ var k=parseInt(e.key,10);if(k>=1&&k<=4&&S.qs[S.i]&&k<=S.qs[S.i].opciones.length&&!/INPUT|TEXTAREA/.test(e.target.tagName)){S.resp[S.qs[S.i].n]=k;pinta();$("t-opts").children[k-1].focus()}});
+function fin(d){track("enviar_test",{sesion:S.ses,aciertos:d.aciertos});
+ $("f-titulo").textContent=S.tit;$("f-score").textContent=d.aciertos+" / "+d.total;
+ $("f-bar").style.width=Math.round(100*d.aciertos/d.total)+"%";
+ $("f-txt").textContent=(d.aciertos===d.total?"Perfect score! ":d.aciertos>=d.total*.7?"Good job. ":"Keep practising. ")+"Best so far: "+d.mejor+"/"+d.total+" · Attempts: "+d.intentos;
+ var ul=$("f-lista");ul.textContent="";
+ d.detalle.forEach(function(x){var q=S.qs.find(function(y){return y.n===x.n});var li=el("li",x.ok?"ok":"bad");
+  var m=el("span","m",x.ok?"✓":"✗");m.setAttribute("aria-label",x.ok?"Correct":"Incorrect");li.appendChild(m);
+  var t=el("div");t.appendChild(el("div",null,x.n+". "+q.pregunta));t.appendChild(el("small",null,"Your answer: "+q.opciones[S.resp[x.n]-1]));li.appendChild(t);ul.appendChild(li)});
+ show("fin");window.scrollTo(0,0)}
+$("f-menu").addEventListener("click",function(){menu()});
+$("f-otra").addEventListener("click",function(){S.resp={};S.i=0;pinta();show("test")});
+if(!J("fa_session"))msg("Sign in on the portal first, then open this worksheet again.",true);else menu();
+})();
+</script>
+</body></html>
